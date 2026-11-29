@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<script>
+(async () => {
+    const q = new URLSearchParams(location.search).get("q");
+    if (!q) return;
+
+    const params = new URLSearchParams({
+        action: "query",
+        list: "search",
+        srsearch: `deepcat:"${q}"`,
+        srnamespace: "0",
+        srsort: "random",
+        srlimit: "1",
+        format: "json",
+        origin: "*"
+    });
+
+    const res = await fetch(
+        "https://ja.wikipedia.org/w/api.php?" + params,
+        { cache: "no-store" }
+    );
+    const data = await res.json();
+    const page = data.query?.search?.[0];
+
+    if (page)
+        location.replace("https://ja.wikipedia.org/?curid=" + page.pageid);
+})();
+</script>
