@@ -1242,7 +1242,7 @@ function parseLine(line, seg) {
 //   空白で区切った語を、原語の単語と同じ順番で対応させる(数が違えば ok:false)。
 //   語にハイフンがあり、その数が単語の中の (|) の数と同じなら、ハイフンで区切って各 (|) に合わせる(ハイフンは描かない)。
 //   数が合わなければ、単語全体の中央に置く(書いたまま。警告を出す)。
-function readingPlan(model, reading) {
+function readingPlan(model, reading, ligature = false) {   // ligature: 発音表記の fi・fl なども、原文と同じくリガチャにする
   const text = (reading ?? "").trim();
   const toks = text ? text.split(/\s+/) : [];
   if (toks.length !== model.words.length) {
@@ -1254,13 +1254,13 @@ function readingPlan(model, reading) {
     const w = model.words[i];
     const parts = t.split("-");
     if (parts.length > 1 && parts.every(Boolean) && parts.length === w.groups.length) {
-      parts.forEach((p, j) => items.push({ text: readText(p), s: w.groups[j].s, e: w.groups[j].e, color: w.groups[j].color, hy: true }));
+      parts.forEach((p, j) => items.push({ text: ligate(readText(p), ligature), s: w.groups[j].s, e: w.groups[j].e, color: w.groups[j].color, hy: true }));
       return;
     }
     if (parts.length > 1 && w.groups.length) {
       warns.push(`「${t}」はハイフンで${parts.length}つに分かれますが、(|)は${w.groups.length}つです(単語全体の中央に置きます)`);
     }
-    items.push({ text: readText(t), s: w.s, e: w.e, color: w.groups[0] ? w.groups[0].color : 0 });
+    items.push({ text: ligate(readText(t), ligature), s: w.s, e: w.e, color: w.groups[0] ? w.groups[0].color : 0 });
   });
   return { ok: true, items, warns };
 }
@@ -1271,10 +1271,24 @@ const readText = (s) => (s ?? "").replace(/=/g, " ");
 const readLine = (s) => readText(s).replace(/-/g, " ");
 
 // 文字列の先頭から i 文字目までの幅を測る関数(測った値は覚えておく。呼ぶ前に ctx.font を決めておく)
-function makePos(ctx, disp, ligature) {
+// 行の先頭から i 文字目までの幅(境界の位置)を返す関数を作る。呼ぶときは ctx.font を、行を描くフォントにしておく。
+//   balanced が偽: 先頭から i 文字目までを、そのまま測る。
+//   balanced が真(字がつながる文字体系): 先頭から i 文字目までを単独で測ると、末尾の字が語末形になり、前の区画に誤差が乗る。
+//     逆に、i 文字目から末尾までを単独で測ると、先頭の字が語頭形になり、後ろの区画に誤差が乗る。
+//     切れ目 i で、前半 A と後半 B を別々に測った長さの和は、全体 T より余分に長い(余り s = W(A) + W(B) - T)。
+//     この余りを、前半と後半で半分ずつ引く: 位置 = W(A) - s/2 = (W(A) + T - W(B)) / 2
+//     (左から測った位置と、右から測った位置の平均。片側に偏らない。先頭は 0、末尾は T になる)
+function makePos(ctx, disp, ligature, balanced = false) {
   const memo = new Map();
+  const n = disp.length;
+  const W = (a, b) => ctx.measureText(ligate(disp.slice(a, b), ligature)).width;
   return (i) => {
-    if (!memo.has(i)) memo.set(i, ctx.measureText(ligate(disp.slice(0, i), ligature)).width);
+    if (!memo.has(i)) {
+      let v;
+      if (!balanced || i <= 0 || i >= n) v = W(0, i);
+      else v = (W(0, i) + W(0, n) - W(i, n)) / 2;
+      memo.set(i, v);
+    }
     return memo.get(i);
   };
 }
@@ -1346,14 +1360,14 @@ function wordLayout(ctx, o, model, gloss, phon, mainFont, maxW, vert = false) {
 
   ctx.font = mainFont;
   const join = !!o.join;
-  const pos = makePos(ctx, model.disp, o.ligature);   // 行の先頭から i 文字目までの幅(呼ぶときは ctx.font を mainFont にしておく)
+  const pos = makePos(ctx, model.disp, o.ligature, join);   // 行の先頭から i 文字目までの幅(呼ぶときは ctx.font を mainFont にしておく)
   for (const c of cells) {
     // 字がつながる文字体系では、行の中での幅(前後の字とつながった形の幅)で測る。区画の幅をすべて足すと、行全体の幅になる
     c.w0 = join ? pos(c.e) - pos(c.s) : ctx.measureText(ligate(c.text, o.ligature)).width;
     c.cw = c.w0;
-    if (o.wordBox && c.gap) c.cw = Math.max(c.cw, BOX_GAP + 2 * BOX_PAD_X);   // 単語の四角の間をあける
     c.padL = 0;
     c.padR = 0;
+    c.gl = 0;
   }
   for (const g of gloss) g.jx = null;
   for (const p of phon) p.jx = null;
@@ -1381,13 +1395,15 @@ function wordLayout(ctx, o, model, gloss, phon, mainFont, maxW, vert = false) {
     const len = vert
       ? vCells(ctx, g.text, GLOSS_SIZE).reduce((n, k) => n + k.len, 0)   // 縦に立てて並べたときの長さ
       : ctx.measureText(g.text).width;
-    c.cw = Math.max(c.cw, len);
+    c.gl = len;                                 // 逐語訳の長さ(縮めても縮まない)。区画の幅は prep(r) で決める
+    c.g = g;
+    g.k = 1;
   }
   const multis = [];                            // 1つの (|) の中に複数語がある区画(発音表記を語ごとに置く)
   ctx.font = o.font2;
   for (const p of phon) {
-    // 縦書きでは、発音表記は横書きのまま置くので、列に沿った方向の長さは1行の高さ(文字サイズ)
-    const w = vert ? (Number(/(\d+(?:\.\d+)?)px/.exec(o.font2)?.[1]) || 35) : ctx.measureText(p.text).width;
+    // 縦書きでは、発音表記は時計回りに90°倒して置くので、列に沿った方向の長さは、横書きと同じ(文字列の幅)
+    const w = ctx.measureText(p.text).width;
     p.w = w;
     p.cells = cells.filter((c) => !c.gap && c.e > p.s && c.s < p.e);
     if (!p.cells.length) continue;
@@ -1404,43 +1420,81 @@ function wordLayout(ctx, o, model, gloss, phon, mainFont, maxW, vert = false) {
       const sub = (pos(p.s) + pos(p.e)) / 2 - pos(one.s);   // 区画の左端から、この語の中央まで(行の中での幅)
       ctx.font = o.font2;
       p.anchor = one;
-      one.multi.phon.push({ a: p, c: one, w: p.w, d: (one.cw - one.w0) / 2 + (whole > 0 ? sub * one.w0 / whole : one.w0 / 2) });
-      continue;
+      one.multi.phon.push({ a: p, c: one, w: p.w, sd: whole > 0 ? sub * one.w0 / whole : one.w0 / 2, d: 0 });
     }
-    const sum = p.cells.reduce((n, c) => n + c.cw, 0);
-    if (w > sum) {                              // 発音表記のほうが広いときは、両端に余白を足す
-      p.cells[0].padL += (w - sum) / 2;
-      p.cells[p.cells.length - 1].padR += (w - sum) / 2;
-    }
-  }
-
-  // ハイフンで区切った発音表記の隣り合う部分(原文に空白がない)は、発音表記の文字の間を、発音表記のフォントの半角スペース1つぶん以上あける
-  ctx.font = o.font2;
-  const spaceW = vert ? 0 : ctx.measureText(" ").width;   // 縦書きでは、ハイフンで区切った部分が縦に並ぶだけなので、追加の間隔は不要
-  const span = (p) => {                         // 発音表記の語がかかる区画の幅(余白を含む)
-    const a = p.cells[0];
-    const b = p.cells[p.cells.length - 1];
-    return p.cells.reduce((n, c) => n + c.cw, 0) + a.padL + b.padR;
-  };
-  for (let k = 0; k + 1 < phon.length; k++) {
-    const pa = phon[k];
-    const pb = phon[k + 1];
-    if (!pa.hy || !pb.hy || !pa.cells.length || !pb.cells.length) continue;
-    const ia = cells.indexOf(pa.cells[pa.cells.length - 1]);
-    const ib = cells.indexOf(pb.cells[0]);
-    const between = cells.slice(ia + 1, ib);
-    if (ib <= ia || between.some((c) => c.gap)) continue;
-    const gap = (span(pa) - pa.w) / 2 + between.reduce((n, c) => n + c.cw + c.padL + c.padR, 0) + (span(pb) - pb.w) / 2;
-    if (gap < spaceW) pa.cells[pa.cells.length - 1].padR += spaceW - gap;
   }
 
   // まとまりの中の逐語訳・発音表記の位置と、はみ出すぶんの余白(まとまりの両端に足す。隣が単語の続きの字なら、その字の幅までは余白にしない)。
   // 全体が収まらないときは、区画の位置と幅だけを ratio 倍に縮める(逐語訳・発音表記の長さは縮まない)ので、
   // 注釈は、縮めたあとの長さで重ならないように置く。r=縮める倍率で置き直して、全体の長さ(縮めたあと)を返す。
-  const phonGap = Math.max(JOIN_GAP, spaceW);
-  for (const c of cells) { c.padL0 = c.padL; c.padR0 = c.padR; }
+  // 区画の幅と余白を、縮める倍率 r のときの値に決める。区画の位置と幅だけが r 倍に縮み、逐語訳・発音表記の長さは縮まないので、
+  // 縮めたあとの区画に注釈が入るように、注釈の長さは 1/r 倍して(区画の単位に直して)比べる。r=1 なら縮めないときと同じ。
+  ctx.font = o.font2;
+  const spaceW = ctx.measureText(" ").width;
+  // 注釈(逐語訳・発音表記)を横に縮める度合い t(0〜1)。原文(縮めたあとの長さ)より長い注釈だけが、原文の長さ + t×(はみ出し) の長さまで縮む
+  // (g.k, p.k = 縮める倍率)。t=1 なら縮めない、t=0 なら、原文の長さまで縮める。原文より短い注釈は、縮めない
+  let t = 1;
+  const squeezed = (len, orig) => (len > orig ? orig + t * (len - orig) : len);
+  const prep = (r) => {
+    for (const c of cells) {
+      c.cw = c.w0;
+      if (o.wordBox && c.gap) c.cw = Math.max(c.cw, BOX_GAP + 2 * BOX_PAD_X);   // 単語の四角の間をあける
+      c.base = c.cw;                            // 原文の幅
+      if (c.gl) {
+        const eff = squeezed(c.gl, c.base * r);
+        c.g.k = eff / c.gl;
+        c.cw = Math.max(c.cw, eff / r);
+      }
+      c.padL = 0;
+      c.padR = 0;
+    }
+    for (const p of phon) {                     // 発音表記の語がかかる原文(縮めたあとの長さ)より長いものだけ縮める
+      let orig = 0;
+      if (p.anchor) {                           // 1つの (|) の中の複数語: 区画の幅を、語の長さの比で分ける
+        const tot = p.anchor.multi.phon.reduce((n, e) => n + e.a.w, 0);
+        orig = tot > 0 ? p.anchor.base * r * p.w / tot : 0;
+      } else {
+        orig = p.cells.reduce((n, c) => n + c.base, 0) * r;
+      }
+      p.k = p.cells.length ? squeezed(p.w, orig) / p.w : 1;
+    }
+    for (const m of multis) {
+      m.M = m.cells[0].cw;
+      for (const e of m.phon) { e.d = (e.c.cw - e.c.w0) / 2 + e.sd; e.w = e.a.w * e.a.k; }
+    }
+    for (const p of phon) {
+      if (!p.cells.length || p.anchor) continue;
+      const w = p.w * p.k / r;
+      const sum = p.cells.reduce((n, c) => n + c.cw, 0);
+      if (w > sum) {                            // 発音表記のほうが広いときは、両端に余白を足す
+        p.cells[0].padL += (w - sum) / 2;
+        p.cells[p.cells.length - 1].padR += (w - sum) / 2;
+      }
+    }
+    // ハイフンで区切った発音表記の隣り合う部分(原文に空白がない)は、発音表記の文字の間を、発音表記のフォントの半角スペース1つぶん以上あける
+    const span = (p) => {                       // 発音表記の語がかかる区画の幅(余白を含む)
+      const a = p.cells[0];
+      const b = p.cells[p.cells.length - 1];
+      return p.cells.reduce((n, c) => n + c.cw, 0) + a.padL + b.padR;
+    };
+    for (let k = 0; k + 1 < phon.length; k++) {
+      const pa = phon[k];
+      const pb = phon[k + 1];
+      if (!pa.hy || !pb.hy || !pa.cells.length || !pb.cells.length) continue;
+      const ia = cells.indexOf(pa.cells[pa.cells.length - 1]);
+      const ib = cells.indexOf(pb.cells[0]);
+      const between = cells.slice(ia + 1, ib);
+      if (ib <= ia || between.some((c) => c.gap)) continue;
+      const gap = (span(pa) - pa.w * pa.k / r) / 2 + between.reduce((n, c) => n + c.cw + c.padL + c.padR, 0) + (span(pb) - pb.w * pb.k / r) / 2;
+      if (gap < spaceW / r) pa.cells[pa.cells.length - 1].padR += spaceW / r - gap;
+    }
+    for (const c of cells) { c.padL0 = c.padL; c.padR0 = c.padR; }
+  };
+
+  const phonGap = Math.max(JOIN_GAP, spaceW);   // (注釈を縮めるときも、この間隔は縮めない)
   const groups = multis;
   const fit = (r) => {
+    prep(r);
     for (const cl of groups) {
       const first = cl.cells[0];
       const last = cl.cells[cl.cells.length - 1];
@@ -1462,11 +1516,42 @@ function wordLayout(ctx, o, model, gloss, phon, mainFont, maxW, vert = false) {
   let ratio = 1;
   const total1 = fit(1);
   if (total1 > maxW) {
-    ratio = maxW / total1;
-    if (groups.length) {                        // 余白は縮めたあとの長さで決まるので、収まるまで少しずつ縮める
-      for (let k = 0; k < 400 && ratio > 0.05 && fit(ratio) > maxW + 0.01; k++) ratio *= 0.995;
+    // 縮めるのは、必要なぶんだけ。
+    //   1. 原文そのものが全体の長さに収まるなら、原文は縮めない。収まらないときだけ、原文を、それが収まる倍率(r0)まで縮める
+    //   2. 注釈が、原文より長くて全体が収まらないときだけ、その長すぎる注釈を横に縮める(原文の長さを下限として、収まるところまで)。
+    //      原文より短い注釈や、縮めなくても収まる注釈は、縮めない
+    //   3. 原文の長さまで縮めても入らないときだけ、原文をさらに縮める
+    //   4. それでも入らないときは、原文だけを全体が収まるように縮める(注釈は枠からはみ出す)
+    // fit(r) は、r が大きいほど、t が大きいほど、大きい。
+    const RATIO_MIN = 0.05;
+    const baseSum = cells.reduce((n, c) => n + Math.max(c.w0, o.wordBox && c.gap ? BOX_GAP + 2 * BOX_PAD_X : 0), 0);
+    const r0 = Math.max(RATIO_MIN, Math.min(1, maxW / baseSum));
+    const biggest = (lo, hi, ok) => {           // ok(x) が成り立つ最大の x を、lo..hi から二分法で探す(lo は成り立つとして)
+      for (let k = 0; k < 60; k++) {
+        const mid = (lo + hi) / 2;
+        if (ok(mid)) lo = mid; else hi = mid;
+      }
+      return lo;
+    };
+    let stale = false;
+    ratio = r0;
+    t = 1;
+    if (fit(ratio) > maxW) {
+      t = 0;
+      if (fit(ratio) <= maxW) {                 // 2
+        t = biggest(0, 1, (v) => { t = v; return fit(ratio) <= maxW; });
+        for (let k = 0; k < 400 && t > 0 && fit(ratio) > maxW + 0.01; k++) t *= 0.9;
+      } else if (fit(RATIO_MIN) <= maxW) {      // 3
+        ratio = biggest(RATIO_MIN, r0, (r) => fit(r) <= maxW);
+        for (let k = 0; k < 400 && ratio > RATIO_MIN && fit(ratio) > maxW + 0.01; k++) ratio *= 0.995;
+      } else {                                  // 4: 余白は縮めないときの値のまま、全体を縮める
+        t = 1;
+        fit(1);
+        ratio = maxW / total1;
+        stale = true;
+      }
     }
-    fit(ratio);
+    if (!stale) fit(ratio);
   }
 
   let x = 0;
@@ -1607,7 +1692,7 @@ function drawMain(ctx, o, pg) {
   const info = rows.map((r) => {
     const model = parseLine(pg.text[r] ?? "", o.seg);
     ctx.font = mainFont;
-    const pos = makePos(ctx, model.disp, o.ligature);
+    const pos = makePos(ctx, model.disp, o.ligature, o.join);
     const total = pos(model.disp.length);
     const ratio = total <= maxW ? 1 : maxW / total;
     const sx = (p) => rtl ? W - 80 - p * ratio : 40 + p * ratio;
@@ -1624,7 +1709,7 @@ function drawMain(ctx, o, pg) {
     const gloss = model.items.filter((it) => it.group).map((it) => ({ it, cx: mid(it.s, it.e) }));
     let phon = null;
     if (o.readWord) {
-      const plan = readingPlan(model, pg.text2[r]);
+      const plan = readingPlan(model, pg.text2[r], o.ligature);
       if (plan.ok) phon = plan.items.map((p) => ({ ...p, cx: mid(p.s, p.e) }));
     }
 
@@ -1651,13 +1736,14 @@ function drawMain(ctx, o, pg) {
     /* 2段目(読み) */
     for (const r of rows) {
       const y = 120 + 180 * r + o.spacing + ROW_OFFSET[r];
-      const { phon } = info[r];
+      const { phon, layout: lay } = info[r];
       if (phon) {                               // 単語の位置に合わせる
         ctx.textAlign = "center";
         for (const p of phon) {
           ctx.font = o.font2;
           ctx.fillStyle = pair[p.color];
-          ctx.fillText(p.text, p.cx, y);
+          if (lay && p.k < 1) ctx.fillText(p.text, p.cx, y, p.w * p.k);   // 長すぎる注釈だけ、横に縮める
+          else ctx.fillText(p.text, p.cx, y);
         }
         ctx.textAlign = "left";
       } else {                                  // 行ごと(左から順に)
@@ -1684,14 +1770,16 @@ function drawMain(ctx, o, pg) {
         ctx.fillStyle = pair[g.color];
         const baseY = (12 + 176 * r + o.spacing4) - o.fontSize + o.spacing + o.spacing2;
         const x = g.cx;
+        const lay = info[r].layout;
+        const mw = lay && g.k < 1 ? ctx.measureText(g.text).width * g.k : undefined;   // 長すぎる注釈だけ、横に縮める
         if (rtl) {
-          ctx.fillText(g.text, x, baseY + 20);
-          ctx.fillText(g.text, x, baseY + 20);
+          ctx.fillText(g.text, x, baseY + 20, mw);
+          ctx.fillText(g.text, x, baseY + 20, mw);
         } else {
           ctx.lineWidth = 1;
           ctx.strokeStyle = shadow;
-          ctx.strokeText(g.text, x, baseY);
-          ctx.fillText(g.text, x, baseY);
+          ctx.strokeText(g.text, x, baseY, mw);
+          ctx.fillText(g.text, x, baseY, mw);
         }
       }
     }
@@ -1812,6 +1900,10 @@ function renderPage(ctx, o, pg, bgImg, flagImg, noteImg) {
 // 原文は、横に組んだものを時計回りに90°回して描く(モンゴル文字のフォントは、横に組むと90°寝て出るため)。
 const V_ROTATE = "ー—－―…〜～（）()「」『』【】〈〉《》[]［］｛｝<>";    // 縦書きでは、字形を90°回して描く文字
 const V_PUNCT = "、。，．,.";                                           // 縦書きでは、右上に寄せる文字
+// 縦書きでは、字のいちばん右上に寄る小書きの仮名(縦書き用の字形は canvas からは選べないので、位置をずらして代用する)
+const V_SMALL = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ";
+const V_SMALL_DX = 0.135;                                               // 右へ(文字サイズに対する割合。縦書きの字形を実測した値)
+const V_SMALL_DY = -0.13;                                               // 上へ
 
 // 縦書きの文字列を、1文字ずつの区画に分ける(欧文・数字は、まとめて1区画)。呼ぶ前に ctx.font を決めておく
 function vCells(ctx, text, size) {
@@ -1844,8 +1936,11 @@ function drawVerticalText(ctx, text, cx, cy, size, outline) {
       put(c.s, 0, 0);
     } else {
       const punct = V_PUNCT.includes(c.s);
+      const small = V_SMALL.includes(c.s);
       ctx.textAlign = "center";
-      put(c.s, cx + (punct ? size * 0.5 : 0), y + c.len / 2 - (punct ? size * 0.5 : 0));
+      put(c.s,
+        cx + (punct ? size * 0.5 : 0) + (small ? size * V_SMALL_DX : 0),
+        y + c.len / 2 - (punct ? size * 0.5 : 0) + (small ? size * V_SMALL_DY : 0));
     }
     ctx.restore();
     y += c.len;
@@ -1855,7 +1950,7 @@ function drawVerticalText(ctx, text, cx, cy, size, outline) {
 // 縦書きで発音表記を単語に合わせるときの、文字の背景の四角。
 // 列に沿った方向を「横」とみなして、時計回りに90°回した座標に、横書きと同じ形の四角を敷く。
 // 横方向(列の長さ)は wordLayout の区画の範囲、縦方向(列の幅)は、逐語訳・原文・発音表記の3本の列をまとめて覆う。
-function drawWordBoxesVertical(ctx, o, info, rows, geom, top, half, phonW) {
+function drawWordBoxesVertical(ctx, o, info, rows, geom, top, half) {
   ctx.save();
   ctx.shadowBlur = 0;
   ctx.shadowColor = "transparent";
@@ -1866,7 +1961,7 @@ function drawWordBoxesVertical(ctx, o, info, rows, geom, top, half, phonW) {
     if (!layout) continue;
     const g = geom(r);
     const xl = g.x0 - 1;                        // 列の幅の、左端・右端(画面上の位置)
-    const xr = g.pl + phonW + 1;
+    const xr = g.pl + g.pw + 1;
     ctx.save();
     ctx.translate(0, top);
     ctx.rotate(Math.PI / 2);                    // 画面の (X, Y) = (-ly, top + lx)
@@ -1915,19 +2010,20 @@ function drawMainVertical(ctx, o, pg) {
   // 列ごとの位置(左から、逐語訳・原文・発音表記(単語に合わせるときだけ)・和訳の順)
   //   x0=列の左端、rx=逐語訳の列の中心、cx=原文の列の中心、pl=発音表記の列の左端、px=発音表記の列の中心、jx=和訳の列の中心
   const geom = (r) => {
-    const x0 = MARGIN_H + pitch * r;
+    const x0 = x0s[r];
+    const phonW = phonWs[r];
     const rx = x0 + Math.round(rs / 2);
     const cx = x0 + rs + gapL + half;
     const pl = cx + half + 3;
     const jl = phonW ? pl + phonW + 3 : pl;
-    return { x0, rx, cx, pl, px: pl + phonW / 2, jx: jl + Math.round(JA_SIZE / 2) };
+    return { x0, rx, cx, pl, pw: phonW, px: pl + phonW / 2, jx: jl + Math.round(JA_SIZE / 2) };
   };
 
   /* 列ごとの下ごしらえ: 位置と長さを、先にまとめて測る */
   const info = rows.map((r) => {
     const model = parseLine(pg.text[r] ?? "", o.seg);
     ctx.font = mainFont;
-    const pos = makePos(ctx, model.disp, false);
+    const pos = makePos(ctx, model.disp, false, o.join);
     const ratio = pos(model.disp.length) <= colLen ? 1 : colLen / pos(model.disp.length);
     const runs = model.runs.map((run) => ({ color: run.color, x0: pos(run.s) * ratio, x1: pos(run.e) * ratio }));
     if (runs.length) { runs[0].x0 = -1e4; runs[runs.length - 1].x1 = 1e4; }
@@ -1945,7 +2041,7 @@ function drawMainVertical(ctx, o, pg) {
     let phon = null;
     let layout = null;
     if (o.readWord) {
-      const plan = readingPlan(model, pg.text2[r]);
+      const plan = readingPlan(model, pg.text2[r], o.ligature);
       if (plan.ok) {
         phon = plan.items.map((p) => ({ ...p }));
         layout = wordLayout(ctx, oV, model, gloss, phon, mainFont, colLen, true);
@@ -1956,28 +2052,25 @@ function drawMainVertical(ctx, o, pg) {
     return { disp: model.disp, pos, runs, gloss, phon, layout };
   });
 
-  // 全行が単語に合わせられたか。合わせられない行があると、右側に発音表記の1行(横書き)を置くので、その場所を空ける。
-  const spread = rows.length > 0 && rows.every((r) => info[r].phon);
+  // 発音表記を単語に合わせるモードでは、合わせられない行(語数が合わない行)があっても、常に画面の幅いっぱいに4列を割り振る。
+  // 合わせられない行は、発音表記を1行のまま横倒しにして、その列の発音表記の位置に置く。
+  const spread = rows.length > 0 && !!o.readWord;
 
-  // 発音表記の列は、横書きのまま(回転も縮小もしない)置くので、幅はいちばん長い語の幅にする。
-  // 列1本ぶんの幅(pitchMin - 3)に収まる上限は、spread なら画面の幅を4等分したもの、そうでなければ右側に300pxを残したもの。
-  ctx.font = o.font2;
-  let phonW = 0;
-  for (const r of rows) for (const p of info[r].phon ?? []) phonW = Math.max(phonW, ctx.measureText(p.text).width);
-  const room = spread ? Math.floor((W - 2 * MARGIN_H + 3) / 4) : Math.floor((W - MARGIN_H - 16 - 40 - 300) / 4);
-  phonW = Math.min(Math.ceil(phonW), Math.max(phonSize, room - base - jaW - 3));   // 収まらない語は、横に縮めて描く
-  const extra = phonW ? phonW + 3 : 0;
-  const pitchMin = Math.round(base + extra + jaW);  // 列1本ぶんの最小の幅(逐語訳+原文+発音表記+和訳。右側の隙間を含む)
-
-  // 列の間隔: spread のときは、4列ぶんを左右の余白が等しくなるように、画面の幅いっぱいに割り振る。そうでなければ左に詰める。
-  // 列の位置は、ページの行数にかかわらず4列ぶんで決める(行が少ないページでも、各列の位置は変わらない)。
-  // 1列の幅は pitchMin - 3(右の隙間を除く)。最後の列の右端 = MARGIN_H + 3*pitch + (pitchMin - 3) が W - MARGIN_H になるように、列の間隔を決める
-  const pitch = spread ? Math.max(pitchMin, Math.floor((W - 2 * MARGIN_H - (pitchMin - 3)) / 3)) : pitchMin;
-  const rightX = MARGIN_H + 4 * pitch + 16;         // 右側(単語に合わせない行の発音表記)の左端
+  // 発音表記の列の幅は、横倒し(時計回りに90°)の1行が収まる幅(文字サイズの1.1倍)で、どの行も同じ。
+  // 横倒しにするので、語が長くても列の幅は増えず、画面の横幅を使わない。
+  const phonMin = Math.ceil(phonSize * 1.1);
+  const phonWs = [0, 1, 2, 3].map(() => (spread ? phonMin : 0));
+  // 列1本ぶんの幅(逐語訳+原文+発音表記+和訳)
+  const colW = phonWs.map((w) => Math.round(base + (w ? w + 3 : 0) + jaW) - 3);
+  // 列の位置: spread のときは、4列ぶんを左右の余白が等しくなるように、画面の幅いっぱいに、列の間隔を等しくして割り振る。そうでなければ左に詰める(間隔3px)。
+  const gap = spread ? Math.max(3, (W - 2 * MARGIN_H - colW.reduce((n, w) => n + w, 0)) / 3) : 3;
+  const x0s = [];
+  for (let r = 0, x = MARGIN_H; r < 4; r++) { x0s.push(x); x += colW[r] + gap; }
+  const rightX = x0s[3] + colW[3] + 16;             // 右側(単語に合わせない表示の発音表記)の左端
   const rightW = W - rightX - 40;
 
   ctx.shadowColor = shadow;
-  if (o.wordBox && o.readWord) drawWordBoxesVertical(ctx, o, info, rows, geom, top, half, phonW);   // 文字より先に(後ろに)敷く
+  if (o.wordBox && o.readWord) drawWordBoxesVertical(ctx, o, info, rows, geom, top, half);   // 文字より先に(後ろに)敷く
 
   for (let pass = 0; pass < 2; pass++) {            // 影を濃くするため2回重ね描きする
     /* 右側: 発音表記を列の右隣に置けない行(単語に合わせない表示、または語数が合わない行)の発音表記(横書き) */
@@ -1987,7 +2080,7 @@ function drawMainVertical(ctx, o, pg) {
     ctx.shadowBlur = 10;
     ctx.font = o.font2;
     for (const r of rows) {
-      if (info[r].phon) continue;
+      if (info[r].phon || spread) continue;
       const y = 90 + 180 * r + o.spacing + ROW_OFFSET[r];
       ctx.fillText(readLine(rmH(pg.text2[r])), rightX, y, rightW);
     }
@@ -1995,12 +2088,12 @@ function drawMainVertical(ctx, o, pg) {
 
     /* 左側: 縦の列(左から、逐語訳・原文・発音表記・和訳) */
     for (const r of rows) {
-      const { cx, rx, px, jx } = geom(r);
+      const { cx, rx, px, jx, pw: phonW } = geom(r);
       const { disp, pos, runs, gloss, phon, layout } = info[r];
       ctx.save();
       ctx.shadowBlur = 2;
       for (const g of gloss) {
-        const size = rs;
+        const size = layout && g.k < 1 ? Math.max(8, rs * g.k) : rs;   // 長すぎる注釈だけ、小さくする
         ctx.font = `${size}px ${g.family}`;
         ctx.fillStyle = pair[g.color];
         ctx.lineWidth = 1;
@@ -2008,7 +2101,20 @@ function drawMainVertical(ctx, o, pg) {
         drawVerticalText(ctx, g.text, rx, top + g.cx, size, true);
       }
 
-      if (phon) {                               // 発音表記は、横書きのまま、単語の縦方向の中央に置く
+      if (!phon && spread) {                    // 単語に合わせられない行: 発音表記を1行のまま、時計回りに90°倒して、列に沿わせる
+        ctx.save();
+        ctx.shadowBlur = 10;
+        ctx.font = o.font2;
+        ctx.fillStyle = pair[0];
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.translate(px, top);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillText(readLine(rmH(pg.text2[r])), 0, 0, colLen);
+        ctx.restore();
+      }
+
+      if (phon) {                               // 発音表記は、時計回りに90°倒して、単語の縦方向の中央に置く
         for (const p of phon) {
           if (p.cx == null) continue;
           ctx.save();
@@ -2017,7 +2123,10 @@ function drawMainVertical(ctx, o, pg) {
           ctx.fillStyle = pair[p.color];
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(p.text, px, top + p.cx, phonW);
+          ctx.translate(px, top + p.cx);
+          ctx.rotate(Math.PI / 2);
+          if (p.k < 1) ctx.fillText(p.text, 0, 0, p.w * p.k);   // 長すぎる注釈だけ、横に縮める
+          else ctx.fillText(p.text, 0, 0);
           ctx.restore();
         }
       }
