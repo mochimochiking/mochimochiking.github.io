@@ -119,6 +119,7 @@
   .ov-card canvas { background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 16px 16px; border: 1px solid var(--border); }
   .ov-card span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
 
+
   @media (max-width: 1000px) {
     .app { flex-direction: column; gap: 16px; }
     .preview { position: static; width: 100%; flex-basis: auto; }
@@ -170,6 +171,10 @@
       <p class="hint">
         <b>説明ページ</b>: 「:::説明」の行と「:::」の行で文章を囲みます。空行は段落の区切りで、文中の改行は自動でつなげて折り返します。
         開始行に「画像=名前かURL 位置=右 大きさ=40」を続けると、画像つきになります(位置は 右・左・上・下・右上・右下・左上・左下、大きさは画像の枠の割合%)。説明ページを表示すると、画面の「このページの画像」からも指定できます。<br>
+        <b>歌詞カード</b>: 「:::歌詞カード 内容=原語」のように1行だけ書くと、その位置に、歌詞全体を1枚に収めたカード(通常ページと同じ16:9)のページが入ります。「:::」で閉じる必要はありません。
+        内容は 原語・読み・和訳 を + でつなぎます(例: 内容=原語+和訳)。全部のときは 内容=すべて。
+        ほかに 並べ方=行/連、ルビ=あり/なし、段数=自動/1〜4、大きさ=12〜60(文字の上限)、タイトル=あり/なし、番号=あり/なし、説明=あり/なし が書けます(省略したときは、内容=すべて・並べ方=行・ルビ=なし・段数=自動・大きさ=32・タイトル=あり・番号=なし・説明=あり)。
+        「原語のみ」「和訳のみ」など版を分けたいときは、行を複数書きます。カードのページを表示すると、画面の「歌詞カード」欄からも指定できます(歌詞欄の行が書き換わります)。<br>
         <b>背景のみ</b>: 「:::背景」の行で、背景だけのページを挟みます。連の途中(原語の行の間)や、説明の途中にも置けます。<br>
         <b>連のID</b>: 連の最初の行に「#chorus」と書くと、その連にIDが付きます。あとで「#chorus」だけの連を書くと、同じ連をもう一度表示します。
       </p>
@@ -206,7 +211,7 @@
       <p class="hint">ここに入れた画像は、このブラウザに保存されます。背景・国旗の欄や、説明の「画像=」に、画像名(ファイル名)で指定できます。設定テキストには画像の名前だけが入り、画像そのものは入りません(別の環境で開くときは、同じ名前で追加し直してください)。</p>
     </fieldset>
 
-    <fieldset data-modes="title">
+    <fieldset data-modes="title card" data-card-keep="title titleJa">
       <legend>タイトル</legend>
       <label data-drop="kokki">国旗
         <span class="urlbox"><input type="text" name="kokki" value="" placeholder="URLか画像名(空欄なら国旗なし)"><button type="button" class="mini" data-pick="kokki">ファイル</button><button type="button" class="mini sub" data-clear="kokki" title="空にする">×</button></span></label>
@@ -218,7 +223,7 @@
       <label>日本語タイトル<input type="text" name="titleJa" value=""></label>
     </fieldset>
 
-    <fieldset data-modes="title main4">
+    <fieldset data-modes="title main4 card">
       <legend>文字</legend>
       <label>フォント<select name="font"></select></label>
       <p class="hint">[RTL]が付いたフォントは、歌詞を右から左(右寄せ)で表示します。[縦]が付いたフォント(モンゴル文字・満州文字)は、1段目の「(単語|意味)」の行を縦書きにして左側に置きます。1列は左から、逐語訳・原文・和訳(和訳も縦書き)の順で、発音表記は横書きで右側に置きます(発音表記を「単語の位置に合わせる」にすると、発音表記は原文の列と和訳の間に、横書きのまま(回転も縮小もせず)置きます。このとき4列ぶんは、左右の余白が等しくなるように画面の幅いっぱいに配置します(単語に合わせられない行があるページは、右側に発音表記の1行を置くため、左に詰めます)。文字の背景の四角・形態素の色分けも使えます)。タイトルページも縦書きになります(原文のタイトルを左に、日本語タイトルを右に並べ、上下は画面の中央に置きます。左右は、2:3の国旗を置いたときの右端から画面の右端までの間の中央に置きます(国旗の有無や実際の比率には左右されません。国旗と原文のすきまが、日本語と画面の右端のすきまと等しくなります)。「タイトルのy座標」は使いません)。Calibri・Segoe UI・Times New Roman は、左から右用と[RTL]用の2つがあります。</p>
@@ -258,7 +263,49 @@
       <p class="hint">フォントは太字の游明朝です(お使いの環境に無いときは、代わりの明朝体で表示されます)。文字色・暗幕・背景は、ほかのページと共通です。</p>
     </fieldset>
 
-    <fieldset data-modes="main4">
+    <fieldset data-modes="card">
+      <legend>歌詞カード</legend>
+      <div class="field">載せる内容
+        <span class="row">
+          <label class="inline"><input type="checkbox" name="cardOrig" checked>原語</label>
+          <label class="inline"><input type="checkbox" name="cardRead" checked>読み</label>
+          <label class="inline"><input type="checkbox" name="cardJa" checked>和訳</label>
+        </span></div>
+      <label>並べ方
+        <select name="cardLayout">
+          <option value="行" selected>行ごとに(原語・読み・和訳を1行ずつ重ねる)</option>
+          <option value="連">連ごとに(原語の連→読みの連→和訳の連)</option>
+        </select></label>
+      <label>ルビ(逐語訳)
+        <select name="cardRuby">
+          <option value="なし" selected>付けない</option>
+          <option value="上">原語の上に小さく付ける</option>
+        </select></label>
+      <label>段数
+        <select name="cardCols">
+          <option value="0" selected>自動(1〜4段から、文字がいちばん大きくなる段数)</option>
+          <option value="1">1段</option>
+          <option value="2">2段</option>
+          <option value="3">3段</option>
+          <option value="4">4段</option>
+        </select></label>
+      <label>文字の大きさ(上限)
+        <span class="range"><input type="range" name="cardFontSize" min="12" max="60" step="2" value="32"><output></output></span></label>
+      <p class="hint">歌詞全体が1枚に収まるように、この大きさを上限として、歌詞の行が折り返されない大きさまで文字を自動で小さくします。連は順番どおりに、左の段から並びます(1番が左、2番がその右…)。右から左に書くフォント(RTL)のときは、右の段から並びます。段の区切りは自動で、高さがそろうように分けます。</p>
+      <label class="inline"><input type="checkbox" name="cardTitle" checked>タイトルを載せる</label>
+      <label class="inline"><input type="checkbox" name="cardNo">連に番号(と#ID)を付ける</label>
+      <label class="inline"><input type="checkbox" name="cardNotes" checked>説明ページの文章も載せる</label>
+      <p class="hint">
+        ここで指定すると、歌詞欄の「:::歌詞カード …」の行(いま表示しているカードの行)が書き換わります。右から左に書くフォントのときは、段も右から並びます(1番が右端)。
+        「載せる内容」のチェックで、原語のみ・和訳のみ・原語+和訳 などの版を選びます。
+        カードは、通常ページと同じ大きさ(16:9、1280×720)の1枚の画像で、上部に曲名が入ります。曲名は、原語のみの版では原語、和訳のみの版では日本語、両方を載せる版では2行です。<code>#名前</code> の繰り返しの連も、全文を載せます。書き出し(ZIP)では、ファイル名に選んだ内容が入ります(例: 曲名_card_原語+和訳.png)。<br>
+        フォント・太さ・イタリックは下の「文字」欄、読みのフォントとリガチャは「歌詞ページ用」欄の「フォント2」「リガチャ」が使われます。
+        背景・文字色・暗幕は、ほかのページと共通です。<br>
+        縦書きのフォント([縦])のときは、原語を縦の列にして連の最初に置き、読みと和訳には列と同じ番号を付けます(1連が1行だけのときは番号なし)。
+      </p>
+    </fieldset>
+
+    <fieldset data-modes="main4 card" data-card-keep="font2 ligature">
       <legend>歌詞ページ用</legend>
       <label>フォント2(2段目)
         <select name="font2">
@@ -363,7 +410,7 @@ const SETTINGS = [
   ["説明サイズ", "noteSize"],
 ];
 const SETTING_BY_LABEL = new Map(SETTINGS);
-const DEPRECATED = new Set(["配置"]);          // 廃止した設定名(読み込んでも無視する)
+const DEPRECATED = new Set(["配置", "カード用紙", "出力モード", "カード原語", "カード読み", "カード和訳", "カード配置", "カードルビ", "カード段数", "カード文字サイズ", "カードタイトル", "カード連番号", "カード説明", "カード配色", "カード繰り返し"]);          // 廃止した設定名(読み込んでも無視する)
 
 // 「@設定名 値」の行なら {label, name, value}、そうでなければ null
 function parseSettingLine(line) {
@@ -587,6 +634,7 @@ function readOptions() {
 //   #名前            連の最初の行に書くと、その連にIDが付く。「#名前」だけの連を書くと、同じ連をもう一度表示する
 //   :::背景          背景のみのページを挟む。連の途中(原語の行の間)・説明の途中にも書ける
 //   :::説明 …        説明ページの始まり(画像=… 位置=… 大きさ=… を続けられる)。「:::」で終わる
+//   :::歌詞カード …  その位置に、歌詞全体を1枚に収めたカードのページを置く(内容=原語+和訳 並べ方=行 など。1行だけで、閉じなくてよい)
 //
 // 先頭に必ずタイトルページ、末尾に必ず背景のみのページを置く。
 const NOTE_LH = 1.35;                           // 説明の行の高さ(文字サイズの倍率)
@@ -594,10 +642,11 @@ const NOTE_GAP = 30;                            // 説明の文章と画像の�
 const NOTE_OPEN = /^[:：]{3}\s*説明(?:\s+(.*))?$/;   // 説明の始まりの行
 const NOTE_CLOSE = /^[:：]{3}\s*$/;             // 説明の終わりの行
 const BG_MARK = /^[:：]{3}\s*背景\s*$/;          // 背景のみのページを挟む行
+const CARD_MARK = /^[:：]{3}\s*歌詞カード(?:\s+(.*))?$/;   // 歌詞カードのページを置く行
 const ID_LINE = /^[#＃](\S+)\s*$/;              // 連のID(定義・参照)
 const NOTE_POS = ["右", "左", "上", "下", "右上", "右下", "左上", "左下"];   // 説明の画像の位置
 
-const newStanza = () => ({ type: "stanza", lines: [], breaks: [], id: null });
+const newStanza = () => ({ type: "stanza", lines: [], breaks: [], id: null, cards: [] });
 
 function buildPages(raw, o) {
   const warnings = [];
@@ -612,6 +661,7 @@ function buildPages(raw, o) {
       cur.breaks = cur.breaks.filter((p) => p < len);
       blocks.push(cur);
       for (let i = 0; i < trailing; i++) blocks.push({ type: "bg" });
+      blocks.push(...cur.cards);                // 連の途中に書かれた歌詞カードは、その連の後ろに置く
     }
     cur = newStanza();
   };
@@ -624,6 +674,13 @@ function buildPages(raw, o) {
       if (BG_MARK.test(line)) note.segments.push([]);
       else if (NOTE_CLOSE.test(line)) { blocks.push(note); note = null; }
       else note.segments[note.segments.length - 1].push(line);
+      continue;
+    }
+    const cm = CARD_MARK.exec(line);
+    if (cm) {
+      const cb = { type: "card", params: parseCardParams(cm[1], warnings), lineNo: li };
+      if (cur.lines.length || cur.id) cur.cards.push(cb);
+      else blocks.push(cb);
       continue;
     }
     const open = NOTE_OPEN.exec(line);
@@ -662,6 +719,7 @@ function buildPages(raw, o) {
   let noteNo = 0;
   for (const blk of blocks) {
     if (blk.type === "bg") { pages.push({ kind: "bg" }); continue; }
+    if (blk.type === "card") { pages.push({ kind: "card", params: blk.params, lineNo: blk.lineNo }); continue; }
     if (blk.type === "note") { pages.push(...notePageList(blk, ++noteNo, warnings, o)); continue; }
 
     const no = ++stanzaNo;
@@ -673,6 +731,7 @@ function buildPages(raw, o) {
     pages.push(...stanzaPageList(src, no, blk.id, warnings, src !== blk, o));
   }
   pages.push({ kind: "bg" });
+  if (o) resolveCardPages(pages, o, warnings);
   return { pages, warnings };
 }
 
@@ -721,6 +780,7 @@ function stanzaPageList(src, no, id, warnings, quiet, o) {
     kind: "main4",
     stanza: no,
     id,
+    ref: quiet,                                 // 「#名前」だけの連(参照)から作ったページか
     part: ++k,
     parts,
     text:  lines.slice(it.a, it.b),
@@ -856,7 +916,7 @@ function notePageList(blk, no, warnings, o) {
   blk.segments.forEach((seg, i) => {
     if (i > 0) out.push({ kind: "bg" });
     for (const lines of noteSegmentChunks(seg, layout.text, o)) {
-      out.push({ kind: "note", lines, layout, image, params: blk.params, lineNo: blk.lineNo });
+      out.push({ kind: "note", lines, layout, image, params: blk.params, lineNo: blk.lineNo, blk });
     }
   });
   const notes = out.filter((p) => p.kind === "note");
@@ -901,6 +961,7 @@ function noteSegmentChunks(lines, box, o) {
 }
 
 function pageLabel(pg, i, total) {
+  if (pg.kind === "card") return `${i}: 歌詞カード(${pg.tag})`;
   if (pg.kind === "title") return `${i}: タイトル`;
   if (pg.kind === "bg") return `${i}: 背景のみ${i === total - 1 ? "(最後)" : ""}`;
   const split = pg.parts > 1 ? `(${pg.part}/${pg.parts})` : "";
@@ -2192,7 +2253,695 @@ function drawMainVertical(ctx, o, pg) {
 }
 
 /* ---------- 状態(ページの種類)に応じて項目を出し分け ---------- */
+/* ---------- 歌詞カード ---------- */
+// 「:::歌詞カード 内容=原語+和訳 並べ方=行 …」の1行が、1枚のカードのページになる。省略した項目は既定値。
+const CARD_DEFAULTS = { orig: true, read: true, ja: true, layout: "行", ruby: false, cols: 0, font: 32, title: true, no: false, notes: true };
+const CARD_PARTS = ["原語", "読み", "和訳"];
+const cardResolve = (params) => ({ ...CARD_DEFAULTS, ...params });
+
+function parseCardParams(str, warnings) {
+  const p = {};
+  const text = (str ?? "").trim();
+  if (!text) return p;
+  const yes = /^(あり|有|はい|オン|on|true|yes|1)$/i, no = /^(なし|無|いいえ|オフ|off|false|no|0)$/i;
+  const flag = (key, val, to) => {
+    if (yes.test(val)) p[to] = true;
+    else if (no.test(val)) p[to] = false;
+    else warnings.push(`歌詞カードの「${key}=${val}」は、あり・なしで指定してください`);
+  };
+  const re = /([^\s=＝"「]+)[=＝](?:"([^"]*)"|「([^」]*)」|(\S+))/g;
+  const rest = text.replace(re, (all, key, q1, q2, bare) => {
+    const val = (q1 ?? q2 ?? bare ?? "").trim();
+    if (key === "内容") {
+      const parts = val === "すべて" || val === "全部" ? CARD_PARTS : val.split(/[+＋・,、]/).map((x) => x.trim()).filter(Boolean);
+      if (!parts.length || parts.some((x) => !CARD_PARTS.includes(x))) {
+        warnings.push(`歌詞カードの「内容=${val}」は使えません(原語・読み・和訳を + でつなぐか、すべて)`);
+      } else {
+        p.orig = parts.includes("原語");
+        p.read = parts.includes("読み");
+        p.ja = parts.includes("和訳");
+      }
+    } else if (key === "並べ方") {
+      if (val === "行" || val === "連") p.layout = val;
+      else warnings.push(`歌詞カードの「並べ方=${val}」は使えません(行・連)`);
+    } else if (key === "ルビ") {
+      flag(key, val, "ruby");
+    } else if (key === "段数") {
+      const n = val === "自動" ? 0 : Number(val.replace(/段$/, ""));
+      if (Number.isInteger(n) && n >= 0 && n <= 4) p.cols = n;
+      else warnings.push(`歌詞カードの「段数=${val}」は使えません(自動・1〜4)`);
+    } else if (key === "大きさ") {
+      const n = Number(val);
+      if (Number.isFinite(n)) p.font = Math.min(60, Math.max(12, Math.round(n)));
+      else warnings.push(`歌詞カードの「大きさ=${val}」は数字で指定してください(12〜60)`);
+    } else if (key === "タイトル") {
+      flag(key, val, "title");
+    } else if (key === "番号") {
+      flag(key, val, "no");
+    } else if (key === "説明") {
+      flag(key, val, "notes");
+    } else {
+      warnings.push(`歌詞カードの「${key}」は使えない項目です(内容・並べ方・ルビ・段数・大きさ・タイトル・番号・説明)`);
+    }
+    return "";
+  });
+  if (rest.trim()) warnings.push(`歌詞カードの行に読み取れない部分があります: ${rest.trim()}`);
+  return p;
+}
+
+// 設定(解決済み)から、歌詞欄に書く1行を作る
+function cardOpenLine(r) {
+  const parts = [r.orig && "原語", r.read && "読み", r.ja && "和訳"].filter(Boolean);
+  const yn = (b) => (b ? "あり" : "なし");
+  return `:::歌詞カード 内容=${(parts.length ? parts : ["原語"]).join("+")} 並べ方=${r.layout} ルビ=${yn(r.ruby)} 段数=${r.cols || "自動"} 大きさ=${r.font} タイトル=${yn(r.title)} 番号=${yn(r.no)} 説明=${yn(r.notes)}`;
+}
+
+// 共通の設定 o に、そのカードの設定 r を重ねる(buildCard が読む形)
+function cardOptions(o, r) {
+  return { ...o, cardOrig: r.orig, cardRead: r.read, cardJa: r.ja, cardLayout: r.layout, cardRuby: r.ruby, cardCols: r.cols, cardFont: r.font, cardTitle: r.title, cardNo: r.no, cardNotes: r.notes };
+}
+
+// ページ一覧の「歌詞カード」を、組んだカード(配置・文字)に置き換える。歌詞は、ほかのページ全体から取る
+function resolveCardPages(pages, o, warnings) {
+  const base = pages.filter((pg) => pg.kind !== "card");
+  for (const pg of pages) {
+    if (pg.kind !== "card") continue;
+    const r = cardResolve(pg.params);
+    const co = cardOptions(o, r);
+    const res = buildCard(base, co);
+    Object.assign(pg, res.sheets[0], { resolved: r, text: res.text, tag: cardTag(co) });
+    for (const w of res.warnings) warnings.push(`歌詞カード(${pg.lineNo + 1}行目): ${w}`);
+  }
+}
+
+// 歌詞(連・説明)を、読みやすい文字だけのカード(画像)にまとめる。載せる内容(原語・読み・和訳)は選べる。
+// 動画用のページ(buildPages の結果)から連と説明を取り出して、16:9の1枚に収まるように段に分けて並べる。
+const CARD_PAPER = [W, H];                      // 通常モードと同じ16:9(1280×720)の1枚(幅, 高さ)。歌詞全体がこの中に収まるように、文字の大きさを自動で決める
+const CARD_MIN_FONT = 8;                       // これより小さくはしない
+let cardWraps = 0;                              // 歌詞の行が折り返された数(組むたびに数え直す。折り返さない文字の大きさを探すのに使う)
+const CARD_LH = 1.45;                           // 行の高さ(文字サイズの倍率)
+const CARD_MX = 40, CARD_MY = 30, CARD_GUT = 32;   // 左右・上下の余白、段の間隔
+
+const cardMetrics = (o) => ({
+  s: o.cardFont,                                // 原語
+  rd: Math.round(o.cardFont * 0.8),             // 読み
+  ja: Math.round(o.cardFont * 0.9),             // 和訳
+  rs: Math.max(12, Math.round(o.cardFont * 0.5)),   // ルビ
+});
+const cardOrigFont = (o, size) => `${o.italic} ${o.isBold} ${size}px "${o.font}"`;
+const cardReadFont = (o, size) => o.font2.replace(/\d+(?:\.\d+)?px/, `${size}px`);
+const cardJaFont = (size) => `${size}px "Times New Roman", "${JP_FONT}", "Source Han Serif K", serif`;
+const cardReadStr = (o, s) => readLine(removeRuby(s, o.ligature));
+
+// 色は通常モードと同じ(文字色 o.color、反対色の影)。影は説明ページと同じく、ぼかし10と2の2回重ねて描く
+function cardColors(o) {
+  return { fg: o.color, shadow: o.color === "black" ? "white" : "black", blur: 10 };
+}
+
+function cardInk(ctx, col, alpha = 1) {
+  ctx.fillStyle = col.fg;
+  ctx.strokeStyle = col.shadow;
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = col.shadow;
+  ctx.shadowBlur = col.blur;
+}
+
+// 選んだ内容を、ファイル名に入れる印にする(例: 原語+和訳)
+function cardTag(o) {
+  const p = [];
+  if (o.cardOrig) p.push("原語");
+  if (o.cardRead) p.push("読み");
+  if (o.cardJa) p.push("和訳");
+  return (p.length ? p : ["原語"]).join("+");
+}
+
+// 文字列を、幅 maxW に収まるように折り返す。[開始位置, 終了位置] の配列を返す(ルビの位置合わせに使うため、元の文字列の位置で持つ)
+function wrapRanges(text, maxW, measure, hang) {
+  const lines = [];
+  const trimEnd = (a, b) => { while (b > a && /\s/.test(text[b - 1])) b--; return b; };
+  const fits = (a, b) => measure(text.slice(a, trimEnd(a, b))) <= maxW;
+  let s = 0, e = 0, pos = 0;
+  const splitLong = () => {                     // 1語が1行に収まらないときは、文字ごとに折り返す
+    while (!fits(s, e) && e - s > 1) {
+      let k = 1;
+      while (s + k < e && fits(s, s + k + 1)) k++;
+      lines.push([s, s + k]);
+      s += k;
+    }
+  };
+  for (const tok of tokenize(text)) {
+    const a = pos, b = pos + tok.length;
+    pos = b;
+    if (e === s) {                              // 行が空
+      if (!tok.trim()) { s = e = b; continue; }
+      s = a; e = b;
+      splitLong();
+      continue;
+    }
+    if (fits(s, b)) { e = b; continue; }
+    if (tok.length === 1 && NO_START.includes(tok) && measure(text.slice(s, trimEnd(s, b))) <= maxW + hang) { e = b; continue; }
+    lines.push([s, trimEnd(s, e)]);
+    if (!tok.trim()) { s = e = b; continue; }
+    s = a; e = b;
+    splitLong();
+  }
+  if (e > s) {
+    const t = trimEnd(s, e);
+    if (t > s) lines.push([s, t]);
+  }
+  return lines.length ? lines : [[0, 0]];
+}
+
+// 文字だけの段落・行(読み・和訳・説明・見出し)。1つの塊として配置する
+function cardPlainUnit(str, font, size, w, alpha = 1, after = 0, lyric = true, right = false) {
+  measureCtx.font = font;
+  const lines = wrapRanges(str, w, (t) => measureCtx.measureText(t).width, size);
+  if (lyric && lines.length > 1) cardWraps++;
+  const lh = Math.round(size * CARD_LH);
+  return {
+    h: lines.length * lh + after,
+    draw(ctx, x, y, w2, col) {
+      cardInk(ctx, col, alpha);
+      ctx.font = font;
+      ctx.textAlign = right ? "right" : "left";   // 右から左に書くフォントのときは、右寄せ
+      ctx.textBaseline = "middle";
+      lines.forEach(([a, b], i) => ctx.fillText(str.slice(a, b), right ? x + w2 : x, y + (i + 0.5) * lh));
+    },
+  };
+}
+
+// 複数の塊を縦に重ねて、1つの塊にする(ページをまたいで分かれないようにする)
+function cardStack(list, after = 0) {
+  return {
+    h: list.reduce((n, u) => n + u.h, 0) + after,
+    draw(ctx, x, y, w, col) {
+      let yy = y;
+      for (const u of list) {
+        ctx.save();
+        u.draw(ctx, x, yy, w, col);
+        ctx.restore();
+        yy += u.h;
+      }
+    },
+  };
+}
+
+// 原語の1行(横書き)。長いときは折り返し、ルビ(逐語訳)は原語の上に小さく付ける。右から左のフォントは右寄せ
+function cardOrigUnit(o, line, w) {
+  const m = cardMetrics(o);
+  const size = m.s, rs = m.rs, band = rs + 4;
+  const font = cardOrigFont(o, size);
+  const model = parseLine(line, false);
+  const disp = model.disp;
+  measureCtx.font = font;
+  const measure = (t) => measureCtx.measureText(ligate(t, o.ligature)).width;
+  const lh = Math.round(size * CARD_LH);
+  const rows = wrapRanges(disp, w, measure, size).map(([a, b]) => {
+    const gl = o.cardRuby ? model.items.filter((it) => it.group && it.s >= a && it.s < b) : [];
+    return { a, b, gl, top: gl.length ? band : 0 };
+  });
+  if (rows.length > 1) cardWraps++;
+  return {
+    h: rows.reduce((n, r) => n + r.top + lh, 0),
+    draw(ctx, x, y, w2, col) {
+      cardInk(ctx, col);
+      let yy = y;
+      for (const r of rows) {
+        const seg = disp.slice(r.a, r.b);
+        const str = ligate(seg, o.ligature);
+        ctx.font = font;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        const x0 = o.rtl ? x + w2 - ctx.measureText(str).width : x;
+        ctx.fillText(str, x0, yy + r.top + lh / 2);
+        if (r.gl.length) {
+          const pos = makePos(ctx, seg, o.ligature, o.join);
+          for (const it of r.gl) {
+            const mid = (pos(it.s - r.a) + pos(Math.min(it.e, r.b) - r.a)) / 2;   // ctx.font が原語のうちに測る
+            const cx = o.rtl ? x + w2 - mid : x + mid;
+            let t = it.ruby, fam = '"BIZ UDP明朝"';
+            const bm = /^【(.*)】$/.exec(t);
+            if (bm) { t = bm[1]; fam = `"${JP_FONT}"`; }
+            ctx.font = `${rs}px ${fam}`;
+            ctx.textAlign = "center";
+            ctx.fillText(t, cx, yy + rs / 2 + 1);
+            ctx.font = font;
+            ctx.textAlign = "left";
+          }
+        }
+        yy += r.top + lh;
+      }
+    },
+  };
+}
+
+// 縦書きのフォント([縦])の原語: 1行を1本の縦の列にして、左から並べる(列の上に番号)。逐語訳は列の左に縦書きで付ける
+function cardStripUnit(o, lines, w, maxLen, numbered, after) {
+  const m = cardMetrics(o);
+  const size = m.s, rs = m.rs;
+  const font = `${o.isBold} ${size}px "${o.font}"`;
+  const n = lines.length;
+  const half = Math.round(0.55 * size);
+  const rcol = o.cardRuby ? rs + 4 : 0;
+  const cw = Math.min(2 * half + rcol + 16, w / n);
+  const labelH = numbered ? Math.round(m.rd * 1.4) : 0;
+  measureCtx.font = font;
+  const models = lines.map((l) => parseLine(l, false));
+  const lens = models.map((md) => measureCtx.measureText(md.disp).width);
+  const len = Math.max(20, Math.min(maxLen, Math.ceil(Math.max(0, ...lens))));
+  return {
+    h: labelH + len + after,
+    draw(ctx, x, y, w2, col) {
+      cardInk(ctx, col);
+      const top = y + labelH;
+      models.forEach((md, i) => {
+        const x0 = x + i * cw;
+        const cx = x0 + rcol + (cw - rcol) / 2;
+        const ratio = lens[i] > len ? len / lens[i] : 1;
+        if (numbered) {
+          ctx.font = `${m.rd}px "Times New Roman", serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(i + 1), cx, y + labelH / 2);
+        }
+        if (o.cardRuby) {
+          ctx.font = font;
+          const pos = makePos(ctx, md.disp, false, o.join);
+          ctx.lineWidth = 1;
+          for (const it of md.items) {
+            if (!it.group) continue;
+            const c = (pos(it.s) + pos(it.e)) / 2 * ratio;   // ctx.font が原語のうちに測る
+            let t = it.ruby, fam = '"BIZ UDP明朝"';
+            const bm = /^【(.*)】$/.exec(t);
+            if (bm) { t = bm[1]; fam = `"${JP_FONT}"`; }
+            ctx.font = `${rs}px ${fam}`;
+            drawVerticalText(ctx, t, x0 + rs / 2, top + c, rs, !!col.shadow);
+            ctx.font = font;
+          }
+        }
+        ctx.save();
+        ctx.translate(cx, top);
+        ctx.rotate(Math.PI / 2);                // 横に組んだものを時計回りに90°回して縦に立てる
+        ctx.font = font;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(md.disp, 0, 0, len);
+        ctx.restore();
+      });
+    },
+  };
+}
+
+// カードに載せるタイトル。原語(または読み)を載せる版は原語のタイトル、和訳を載せる版は日本語のタイトル
+// (原語と和訳の両方を載せる版は2行)。選んだ側のタイトルが空のときは、書いてある方を使う
+function cardTitleParts(o) {
+  const t = o.title.trim(), j = o.titleJa.trim();
+  let st = o.cardOrig || o.cardRead ? t : "";
+  let sj = o.cardJa ? j : "";
+  if (!st && !sj) { if (t) st = t; else sj = j; }
+  return { t: st, j: sj };
+}
+
+// 文字列が幅 w に収まる大きさ(size以下)
+function cardFitSize(font, text, size, w) {
+  measureCtx.font = font(size);
+  const tw = measureCtx.measureText(text).width;
+  return tw > w ? Math.max(12, Math.floor((size * w) / tw)) : size;
+}
+
+// カードの先頭(タイトル)。縦書きのフォントのときは、原文のタイトルを縦の列にして、日本語タイトルの左に並べる
+// タイトルの大きさは、歌詞の文字の縮小には連動せず(o.cardTitleBase)、長いときだけ幅に収める
+function cardHeaderUnit(o, w) {
+  const { t, j } = cardTitleParts(o);
+  if (!t && !j) return null;
+  const base = o.cardTitleBase ?? o.cardFont;
+  const tfont = (sz) => cardOrigFont(o, sz);
+  const jfont = (sz) => `${sz}px "Century", "${JP_FONT}"`;
+  let hs = Math.round(base * 1.8), js = Math.round(base * 1.5);
+  const after = Math.round(base * 1.1);
+  const rule = (ctx, x, y, col) => { ctx.globalAlpha = 0.35; ctx.shadowBlur = 0; ctx.fillStyle = col.fg; ctx.fillRect(x, y, w, 2); };
+  if (!o.vertical) {
+    if (t) hs = cardFitSize(tfont, t, hs, w);
+    if (j) js = cardFitSize(jfont, j, js, w);
+    const rows = [];
+    if (t) rows.push({ s: t, font: tfont(hs), h: Math.round(hs * 1.3) });
+    if (j) rows.push({ s: j, font: jfont(js), h: Math.round(js * 1.3) });
+    const body = rows.reduce((n, r) => n + r.h, 0);
+    return {
+      h: body + after,
+      draw(ctx, x, y, w2, col) {
+        cardInk(ctx, col);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        let yy = y;
+        for (const r of rows) {
+          ctx.font = r.font;
+          ctx.fillText(r.s, x + w2 / 2, yy + r.h / 2, w2);
+          yy += r.h;
+        }
+        rule(ctx, x, y + body + after / 2, col);
+      },
+    };
+  }
+  const gap = 36, colWd = Math.round(hs * 1.25), jh = Math.round(js * 1.3);
+  const tf = tfont(hs), jf = jfont(js);
+  measureCtx.font = tf;
+  const tl = t ? Math.min(Math.ceil(measureCtx.measureText(t).width), 300) : 0;
+  measureCtx.font = jf;
+  const room = w - (t ? colWd + gap : 0);
+  const jl = j ? Math.min(Math.ceil(measureCtx.measureText(j).width), room) : 0;
+  const total = (t ? colWd : 0) + (t && j ? gap : 0) + jl;
+  const body = Math.max(tl, j ? jh : 0);
+  return {
+    h: body + after,
+    draw(ctx, x, y, w2, col) {
+      cardInk(ctx, col);
+      let left = x + (w2 - total) / 2;
+      ctx.textBaseline = "middle";
+      if (t) {
+        ctx.save();
+        ctx.translate(left + colWd / 2, y + body / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.font = tf;
+        ctx.textAlign = "center";
+        ctx.fillText(t, 0, 0, tl);
+        ctx.restore();
+        left += colWd + gap;
+      }
+      if (j) {
+        ctx.font = jf;
+        ctx.textAlign = "left";
+        ctx.fillText(j, left, y + body / 2, jl);
+      }
+      rule(ctx, x, y + body + after / 2, col);
+    },
+  };
+}
+
+// 動画用のページから、カードに載せる連と説明を取り出す(同じ連のページはまとめる)
+function noteParagraphs(blk) {
+  const paras = [];
+  for (const seg of blk.segments) {
+    let cur = [];
+    for (const l of seg) {
+      if (l.trim() === "") { if (cur.length) { paras.push(joinLines(cur)); cur = []; } }
+      else cur.push(l);
+    }
+    if (cur.length) paras.push(joinLines(cur));
+  }
+  return paras;
+}
+
+function cardItems(pages, o) {
+  const items = [];
+  const seen = new Set();
+  let cur = null;
+  for (const pg of pages) {
+    if (pg.kind === "main4") {
+      if (!cur || cur.no !== pg.stanza) {
+        cur = { kind: "stanza", no: pg.stanza, id: pg.id, ref: !!pg.ref, text: [], text2: [], ja: [] };
+        items.push(cur);
+      }
+      cur.text.push(...pg.text);
+      cur.text2.push(...pg.text2);
+      cur.ja.push(...pg.ja);
+    } else if (pg.kind === "note") {
+      cur = null;
+      if (!o.cardNotes || seen.has(pg.noteNo)) continue;
+      seen.add(pg.noteNo);
+      const paras = noteParagraphs(pg.blk);
+      if (paras.length) items.push({ kind: "note", paras });
+    }
+  }
+  return items;
+}
+
+// 1つの連を、配置する塊のリストにする
+function cardStanzaUnits(o, st, w, stripMax) {
+  const m = cardMetrics(o);
+  const n = st.text.length;
+  const units = [];
+  if (o.cardNo) {
+    units.push(cardPlainUnit(st.id ? `${st.no}  #${st.id}` : String(st.no), `bold ${m.rd}px "Times New Roman", serif`, m.rd, w, 0.55, 4));
+  }
+  const kinds = [o.cardOrig, o.cardRead, o.cardJa].filter(Boolean).length;
+  const gapRow = Math.round(m.s * (kinds > 1 ? 0.3 : 0.1));
+  const gapBlk = Math.round(m.s * 0.45);
+  const vert = o.vertical && o.cardOrig;
+  const numbered = vert && n > 1 && (o.cardRead || o.cardJa);
+  const pre = (i) => (numbered ? `${i + 1}. ` : "");
+  const origOf = (i) => cardOrigUnit(o, st.text[i], w);
+  const readOf = (i) => cardPlainUnit(pre(i) + cardReadStr(o, st.text2[i]), cardReadFont(o, m.rd), m.rd, w, 0.8, 0, true, !!o.rtl);
+  const jaOf = (i) => cardPlainUnit(pre(i) + removeRuby(st.ja[i], o.ligature), cardJaFont(m.ja), m.ja, w, 1, 0, true, !!o.rtl);
+
+  if (vert) units.push(cardStripUnit(o, st.text, w, stripMax, numbered, gapBlk));
+  if (o.cardLayout === "行") {
+    for (let i = 0; i < n; i++) {
+      const parts = [];
+      if (o.cardOrig && !vert) parts.push(origOf(i));
+      if (o.cardRead) parts.push(readOf(i));
+      if (o.cardJa) parts.push(jaOf(i));
+      if (parts.length) units.push(cardStack(parts, gapRow));
+    }
+  } else {
+    const blocks = [];
+    const make = (f) => Array.from({ length: n }, (_, i) => f(i));
+    if (o.cardOrig && !vert) blocks.push(make(origOf));
+    if (o.cardRead) blocks.push(make(readOf));
+    if (o.cardJa) blocks.push(make(jaOf));
+    blocks.forEach((b, bi) => {
+      b.forEach((u, k) => {
+        if (k === b.length - 1 && bi < blocks.length - 1) u.h += gapBlk;
+        units.push(u);
+      });
+    });
+  }
+  return units;
+}
+
+function cardNoteUnits(o, paras, w) {
+  const size = Math.round(cardMetrics(o).s * 0.95);
+  return paras.map((p) => cardPlainUnit(p, noteFont(size), size, w, 1, Math.round(size * 0.5), false));   // 説明の文章は、長いので折り返してよい
+}
+
+// 載せる内容どおりの、文字だけのバージョン(.txt)
+function cardText(items, o) {
+  const out = [];
+  if (o.cardTitle) {
+    const { t, j } = cardTitleParts(o);
+    if (t) out.push(t);
+    if (j) out.push(j);
+    if (t || j) out.push("");
+  }
+  const kinds = [o.cardOrig, o.cardRead, o.cardJa].filter(Boolean).length;
+  for (const it of items) {
+    if (it.kind === "note") { for (const p of it.paras) out.push(p, ""); continue; }
+    if (o.cardNo) out.push(it.id ? `${it.no} #${it.id}` : String(it.no));
+    const n = it.text.length;
+    const orig = (i) => (o.cardRuby ? it.text[i].replace(/\((.*?)\|(.*?)\)/g, "$1($2)") : removeRuby(it.text[i], false));
+    const read = (i) => readLine(removeRuby(it.text2[i], false));
+    const ja = (i) => removeRuby(it.ja[i], false);
+    if (o.cardLayout === "行") {
+      for (let i = 0; i < n; i++) {
+        if (o.cardOrig) out.push(orig(i));
+        if (o.cardRead) out.push(read(i));
+        if (o.cardJa) out.push(ja(i));
+        if (kinds > 1 && i < n - 1) out.push("");
+      }
+    } else {
+      const blocks = [];
+      if (o.cardOrig) blocks.push(Array.from({ length: n }, (_, i) => orig(i)));
+      if (o.cardRead) blocks.push(Array.from({ length: n }, (_, i) => read(i)));
+      if (o.cardJa) blocks.push(Array.from({ length: n }, (_, i) => ja(i)));
+      blocks.forEach((b, bi) => { out.push(...b); if (bi < blocks.length - 1) out.push(""); });
+    }
+    out.push("");
+  }
+  return out.join("\n").replace(/\s+$/, "") + "\n";
+}
+
+// 高さ hs[i] の連(説明)を、順番を保ったまま k 個の段に分ける。いちばん高い段が最も低くなる分け方
+// (同じなら、左の段をできるだけ多くする)。連と連の間は gap。段ごとの連の番号の配列を返す
+function cardPartition(hs, k, gap) {
+  const m = hs.length;
+  if (k >= m) return hs.map((_, i) => [i]);
+  const pre = [0];
+  for (const h of hs) pre.push(pre[pre.length - 1] + h);
+  const seg = (a, b) => pre[b] - pre[a] + (b - a - 1) * gap;    // a番目〜b-1番目を1段に積んだ高さ
+  const INF = 1e18;
+  const dp = Array.from({ length: k + 1 }, () => Array(m + 1).fill(INF));
+  const cut = Array.from({ length: k + 1 }, () => Array(m + 1).fill(0));
+  dp[0][0] = 0;
+  for (let c = 1; c <= k; c++) {
+    for (let i = c; i <= m; i++) {
+      for (let j = c - 1; j < i; j++) {
+        if (dp[c - 1][j] >= INF) continue;
+        const v = Math.max(dp[c - 1][j], seg(j, i));
+        if (v <= dp[c][i]) { dp[c][i] = v; cut[c][i] = j; }
+      }
+    }
+  }
+  const groups = [];
+  let i = m;
+  for (let c = k; c >= 1; c--) {
+    const j = cut[c][i];
+    groups.unshift(Array.from({ length: i - j }, (_, x) => j + x));
+    i = j;
+  }
+  return groups;
+}
+
+// 文字の大きさ o.cardFont と段数 cols を決めて、1枚分を組む。上部にタイトル、その下に段を左から並べる。
+// 収まるか(fits)と、いちばん高い段の高さ(maxH)も返す。歌詞の部分は、タイトルの下の空きの上下中央にそろえる
+function buildCardOnce(items, o, cols, strict = true) {
+  const [pw, ph] = CARD_PAPER;
+  const fullW = pw - 2 * CARD_MX;
+  const sheet = { kind: "card", w: pw, h: ph, items: [] };
+  let top = CARD_MY;
+  if (o.cardTitle) {
+    const hu = cardHeaderUnit(o, fullW);
+    if (hu) {
+      sheet.items.push({ u: hu, x: CARD_MX, y: top, w: fullW });
+      top += hu.h;
+    }
+  }
+  const availH = ph - CARD_MY - top;
+  const n = Math.max(1, Math.min(cols, items.length));
+  const colW = Math.floor((fullW - (n - 1) * CARD_GUT) / n);
+  const gap = cardMetrics(o).s;                 // 連と連の間
+  const stripMax = Math.min(300, Math.floor(0.45 * availH));
+  cardWraps = 0;
+  const lists = items
+    .map((it) => (it.kind === "note" ? cardNoteUnits(o, it.paras, colW) : cardStanzaUnits(o, it, colW, stripMax)))
+    .filter((us) => us.length);
+  const hs = lists.map((us) => us.reduce((a, u) => a + u.h, 0));
+  const groups = lists.length ? cardPartition(hs, n, gap) : [];
+  const placed = [];
+  let maxH = 0;
+  groups.forEach((g, gi) => {
+    let y = 0;
+    g.forEach((idx, k) => {
+      for (const u of lists[idx]) {
+        placed.push({ u, x: CARD_MX + (o.rtl ? n - 1 - gi : gi) * (colW + CARD_GUT), y, w: colW });
+        y += u.h;
+      }
+      if (k < g.length - 1) y += gap;
+    });
+    maxH = Math.max(maxH, y);
+  });
+  const wrapped = cardWraps > 0;
+  const fits = maxH <= availH + 1 && !(strict && wrapped);   // strict のときは、歌詞の行が折り返されても収まらないものとする
+  const dy = top + (maxH <= availH ? Math.floor((availH - maxH) / 2) : 0);
+  for (const p of placed) sheet.items.push({ ...p, y: p.y + dy });
+  return { sheet, fits, maxH, wrapped, font: o.cardFont, cols: n };
+}
+
+// カードを組む: 連・説明を順番どおりに1〜4段に分けて、全体が16:9の1枚に収まる最大の文字の大きさを探す。
+// 文字の大きさは、上限(o.cardFont)から小さくしていく。段数が自動のときは、1〜4段のうち文字がいちばん大きくなる段数
+// (同じなら少ない段数)を選ぶ
+function buildCard(pages, o0) {
+  const warnings = [];
+  let o = o0;
+  if (!o.cardOrig && !o.cardRead && !o.cardJa) {
+    o = { ...o, cardOrig: true };
+    warnings.push("原語・読み・和訳のどれも選ばれていないため、原語を載せています");
+  }
+  o = { ...o, cardTitleBase: Math.min(o.cardFont, 30) };
+  const items = cardItems(pages, o);
+  const better = (a, b) => {                    // a は b より良いか
+    if (a.fits !== b.fits) return a.fits;
+    return a.fits ? a.font > b.font : a.maxH < b.maxH;
+  };
+  // 歌詞の行が折り返されない(strict)最大の文字の大きさを探す。最小の文字でも折り返してしまうときだけ、折り返しを許す
+  const search = (strict) => {
+    let best = null;
+    for (const cols of o.cardCols ? [o.cardCols] : [1, 2, 3, 4]) {
+      const at = (f) => buildCardOnce(items, { ...o, cardFont: f }, cols, strict);
+      let r = at(o.cardFont);
+      if (!r.fits) {
+        let lo = CARD_MIN_FONT, hi = o.cardFont - 1, found = null;
+        while (lo <= hi) {                      // 収まる最大の大きさを二分法で探す
+          const mid = (lo + hi) >> 1;
+          const t = at(mid);
+          if (t.fits) { found = t; lo = mid + 1; } else hi = mid - 1;
+        }
+        r = found ?? at(CARD_MIN_FONT);
+      }
+      if (!best || better(r, best)) best = r;
+    }
+    return best;
+  };
+  let best = search(true);
+  if (!best.fits) {
+    best = search(false);
+    warnings.push(best.fits
+      ? `歌詞が長く、折り返さずに収まる文字の大きさ(最小${CARD_MIN_FONT}px)がないため、一部の行を折り返しています`
+      : "歌詞が多すぎて、最小の文字でも1枚に収まりません(はみ出す分は切れます)");
+  }
+  return { sheets: [best.sheet], warnings, text: cardText(items, o), font: best.font, cols: best.cols };
+}
+
+// 背景(動画用の背景色・背景画像・暗幕と同じにするとき)。サイズが画面と違うので、ここで描く
+function cardBackdrop(ctx, o, img, cw, ch) {
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.fillStyle = o.bgColor;
+  ctx.fillRect(0, 0, cw, ch);
+  if (img) {
+    const aspect = img.width / img.height;
+    const target = cw / ch;
+    if ((aspect > target && !o.zoom) || (aspect < target && o.zoom)) {
+      const h = cw / aspect;
+      ctx.drawImage(img, 0, (ch - h) / 2, cw, h);
+    } else {
+      const w = ch * aspect;
+      ctx.drawImage(img, (cw - w) / 2, 0, w, ch);
+    }
+  }
+  if (o.alpha) {
+    ctx.save();
+    ctx.fillStyle = o.color === "black" ? "white" : "black";
+    ctx.globalAlpha = o.alpha;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
+}
+
+// 背景・暗幕・文字色は通常モードと同じ。歌詞は、説明ページと同じく、影ありと影なしの2回重ねて描く
+function renderCard(ctx, o, sheet, bgImg) {
+  const col = cardColors(o);
+  ctx.save();
+  cardBackdrop(ctx, o, bgImg, sheet.w, sheet.h);
+  for (const blur of [10, 2]) {
+    for (const it of sheet.items) {
+      ctx.save();
+      it.u.draw(ctx, it.x, it.y, it.w, { ...col, blur });
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// 動画用のページでも歌詞カードでも、1ページ分を描く
+function renderAny(ctx, o, pg, bgImg, flagImg, noteImg) {
+  if (pg.kind === "card") renderCard(ctx, o, pg, bgImg);
+  else renderPage(ctx, o, pg, bgImg, flagImg, noteImg);
+}
+
+/* ---------- 状態(ページの種類)に応じて項目を出し分け ---------- */
+// 歌詞カードのときは、data-card-keep に挙げた項目(名前)だけを、その欄に残す
 function applyMode(kind, vertical) {
+  applyMode0(kind, vertical);
+  for (const fs of form.querySelectorAll("[data-card-keep]")) {
+    const keep = fs.dataset.cardKeep.split(" ");
+    for (const ch of fs.children) {
+      if (ch.tagName === "LEGEND") continue;
+      if (kind === "card") ch.hidden = !keep.some((n) => ch.querySelector(`[name="${n}"]`));
+      else if (!ch.hasAttribute("data-when")) ch.hidden = false;
+    }
+  }
+}
+
+function applyMode0(kind, vertical) {
   for (const el of form.querySelectorAll("[data-modes]")) {
     el.hidden = !el.dataset.modes.split(" ").includes(kind);
   }
@@ -2222,6 +2971,7 @@ async function loadFonts(o) {
     await Promise.all([
       document.fonts.load(`${o.fontSize}px "${o.font}"`),
       document.fonts.load(noteFont(o.noteSize)),
+      document.fonts.load(o.font2),
     ]);
   } catch (_) {}
 }
@@ -2236,6 +2986,7 @@ async function update() {
   syncPageSelect(pages);
   const pg = pages[pageIndex];
   applyMode(pg.kind, o.vertical);
+  syncCardUI(pg);
   syncNoteImageUI(pg);
 
   const noteSrc = pg.kind === "note" && pg.image ? resolveImage(pg.image.ref) : "";
@@ -2255,7 +3006,7 @@ async function update() {
   if (noteSrc && !noteImg) msgs.push(`説明の画像「${pg.image.ref}」を読み込めませんでした`);
   statusEl.textContent = msgs.join("\n");
 
-  renderPage(ctx, o, pg, bgImg, flagImg, noteImg);
+  renderAny(ctx, o, pg, bgImg, flagImg, noteImg);
 }
 
 /* ---------- スライダーの値表示 ---------- */
@@ -2421,7 +3172,8 @@ function makeZip(files) {
 }
 
 /* ---------- 全ページをまとめて書き出す ---------- */
-// ファイル名: 歌詞ページと説明ページは 曲名_01.png からの連番、背景のみ(途中のものも)は 曲名_00.png の1枚、タイトルは 曲名_thumb.png。
+// ファイル名: 歌詞ページと説明ページは 曲名_01.png からの連番、背景のみ(途中のものも)は 曲名_00.png の1枚、タイトルは 曲名_thumb.png、
+// 歌詞カードは 曲名_card_内容.png(同じ内容の文字は .txt)。
 // ZIPには 曲名.txt(設定と歌詞)も入れる。
 async function exportZip() {
   const btn = document.getElementById("exportZip");
@@ -2454,21 +3206,32 @@ async function exportZip() {
     const offCtx = off.getContext("2d");
 
     const files = [];
+    const usedStems = new Set();                // 歌詞カードのファイル名(同じ内容が複数あるときは _2, _3 …)
+    const cardStem = (tag) => {
+      const stem = `${base}_card_${tag}`;
+      let n = stem, k = 1;
+      while (usedStems.has(n)) n = `${stem}_${++k}`;
+      usedStems.add(n);
+      return n;
+    };
     let pageNo = 0;
     let bgDone = false;                         // 背景のみのページはどれも同じ画像なので、_00 を1枚だけ出す
     for (let i = 0; i < pages.length; i++) {
       btn.textContent = `書き出し中 ${i + 1} / ${pages.length}`;
       const pg = pages[i];
       if (pg.kind === "bg") { if (bgDone) continue; bgDone = true; }
+      const stem = pg.kind === "card" ? cardStem(pg.tag) : "";
       const name = pg.kind === "title" ? `${base}_thumb.png`
                  : pg.kind === "bg"    ? `${base}_${pad(0)}.png`
+                 : pg.kind === "card"  ? `${stem}.png`
                  :                       `${base}_${pad(++pageNo)}.png`;
 
       const noteImg = pg.kind === "note" && pg.image ? noteImgs.get(resolveImage(pg.image.ref)) : null;
-      renderPage(offCtx, o, pg, bgImg, flagImg, noteImg);
+      renderAny(offCtx, o, pg, bgImg, flagImg, noteImg);
       const blob = await new Promise((resolve) => off.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("画像を作れませんでした");
       files.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+      if (pg.kind === "card") files.push({ name: `${stem}.txt`, data: new TextEncoder().encode(pg.text) });   // カードと同じ内容の文字
       await new Promise((r) => setTimeout(r, 0));   // ボタンの表示を更新させる
     }
     files.push({ name: `${base}.txt`, data: new TextEncoder().encode(projectText()) });
@@ -2646,6 +3409,59 @@ for (const type of ["dragover", "drop"]) {
 }
 
 document.getElementById("exportZip").addEventListener("click", exportZip);
+
+/* ---------- 歌詞カードの設定(表示中のカードの行を書き換える) ---------- */
+// 表示中のカードの設定を、画面の入力欄に映す
+function syncCardUI(pg) {
+  if (pg.kind !== "card") return;
+  const r = pg.resolved;
+  const put = (name, set) => set($(name));       // 行の内容(正)に合わせる。同じ値を入れ直すだけなので、操作中でも問題ない
+  put("cardOrig", (el) => { el.checked = r.orig; });
+  put("cardRead", (el) => { el.checked = r.read; });
+  put("cardJa", (el) => { el.checked = r.ja; });
+  put("cardLayout", (el) => { el.value = r.layout; });
+  put("cardRuby", (el) => { el.value = r.ruby ? "上" : "なし"; });
+  put("cardCols", (el) => { el.value = String(r.cols); });
+  put("cardFontSize", (el) => { el.value = String(r.font); el.parentElement.querySelector("output").value = el.value; });
+  put("cardTitle", (el) => { el.checked = r.title; });
+  put("cardNo", (el) => { el.checked = r.no; });
+  put("cardNotes", (el) => { el.checked = r.notes; });
+}
+
+// いま表示しているカードの「:::歌詞カード …」の行を、patch の内容で書き換える
+function editCardLine(patch) {
+  const { pages } = buildPages($("lyr").value, readOptions());
+  const pg = pages[Math.min(pageIndex, pages.length - 1)];
+  if (!pg || pg.kind !== "card") {
+    notices.push("歌詞カードのページを表示してから指定してください");
+    scheduleUpdate();
+    return;
+  }
+  const lines = $("lyr").value.split(/\r?\n/);
+  if (!CARD_MARK.test(lines[pg.lineNo] ?? "")) {
+    notices.push("歌詞カードの行(:::歌詞カード)が見つかりません");
+    scheduleUpdate();
+    return;
+  }
+  lines[pg.lineNo] = cardOpenLine({ ...pg.resolved, ...patch });
+  const top = $("lyr").scrollTop;
+  $("lyr").value = lines.join("\n");
+  $("lyr").scrollTop = top;
+  scheduleUpdate();
+}
+
+const CARD_INPUTS = new Set(["cardOrig", "cardRead", "cardJa", "cardLayout", "cardRuby", "cardCols", "cardFontSize", "cardTitle", "cardNo", "cardNotes"]);
+const onCardInput = (e) => {
+  if (!CARD_INPUTS.has(e.target.name)) return;
+  editCardLine({
+    orig: $("cardOrig").checked, read: $("cardRead").checked, ja: $("cardJa").checked,
+    layout: $("cardLayout").value, ruby: $("cardRuby").value === "上", cols: Number($("cardCols").value),
+    font: Number($("cardFontSize").value), title: $("cardTitle").checked, no: $("cardNo").checked, notes: $("cardNotes").checked,
+  });
+};
+form.addEventListener("input", onCardInput);
+form.addEventListener("change", onCardInput);
+
 document.getElementById("reset").addEventListener("click", resetAll);
 
 /* ---------- 説明ページの画像(開始行を書き換えて指定する) ---------- */
@@ -2749,7 +3565,7 @@ async function showOverview() {
     const pg = pages[i];
     const noteImg = pg.kind === "note" && pg.image ? await loadImage(resolveImage(pg.image.ref)) : null;
     try {
-      renderPage(offCtx, o, pg, bgImg, flagImg, noteImg);
+      renderAny(offCtx, o, pg, bgImg, flagImg, noteImg);
       cards[i].firstChild.getContext("2d").drawImage(off, 0, 0, 320, 180);
     } catch (_) {}
     await new Promise((r) => setTimeout(r, 0));   // 描くたびに画面を更新させる
