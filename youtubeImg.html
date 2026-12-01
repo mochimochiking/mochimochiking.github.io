@@ -65,6 +65,7 @@
   form {
     flex: 1 1 0;
     min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -72,7 +73,7 @@
     display: grid;
     gap: 8px;
   }
-  fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px 10px; display: grid; gap: 6px; }
+  fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
   legend { padding: 0 6px; font-weight: 600; font-size: 13px; color: #555; }
   label, .field { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 8px; font-size: 14px; }
   label.inline { display: flex; gap: 6px; }
@@ -95,8 +96,8 @@
   .strip .seg.on { background: var(--accent); }
 
   .libdrop { border: 1px dashed var(--border); border-radius: 6px; padding: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #555; }
-  .liblist { list-style: none; display: grid; gap: 4px; }
-  .liblist li { display: flex; gap: 4px; align-items: center; font-size: 13px; }
+  .liblist { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+  .liblist li { display: flex; gap: 4px; align-items: center; font-size: 13px; min-width: 0; }
   .liblist img { width: 44px; height: 30px; object-fit: contain; flex: none; border-radius: 3px; background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 10px 10px; border: 1px solid var(--border); }
   .noteimg { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 6px; }
   .pos9 { display: grid; grid-template-columns: repeat(3, 34px); gap: 3px; }
@@ -755,7 +756,7 @@ function stanzaPageList(src, no, id, warnings, quiet, o) {
       const plan = readingPlan(parseLine(lines[i], false), lines[n + i]);
       const head = `連${no} ${i + 1}行目`;
       if (!plan.ok) warnings.push(`${head}: ${plan.msg}`);
-      else for (const w of plan.warns) warnings.push(`${head}: ${w}`);
+      // ハイフンの数と (|) の数が合わないときは、警告を出さず、単語全体の中央に置く(そのつもりで書くこともあるため)
     }
   }
 
@@ -1302,7 +1303,7 @@ function parseLine(line, seg) {
 // 発音表記の行を、原語の単語に合わせるための計画。
 //   空白で区切った語を、原語の単語と同じ順番で対応させる(数が違えば ok:false)。
 //   語にハイフンがあり、その数が単語の中の (|) の数と同じなら、ハイフンで区切って各 (|) に合わせる(ハイフンは描かない)。
-//   数が合わなければ、単語全体の中央に置く(書いたまま。警告を出す)。
+//   数が合わなければ、単語全体の中央に置く(書いたまま。警告は出さない)。
 function readingPlan(model, reading, ligature = false) {   // ligature: 発音表記の fi・fl なども、原文と同じくリガチャにする
   const text = (reading ?? "").trim();
   const toks = text ? text.split(/\s+/) : [];
@@ -1310,7 +1311,6 @@ function readingPlan(model, reading, ligature = false) {   // ligature: 発音�
     return { ok: false, msg: `発音表記が${toks.length}語、原語が${model.words.length}語で、数が合いません(行ごとの表示にします)` };
   }
   const items = [];
-  const warns = [];
   toks.forEach((t, i) => {
     const w = model.words[i];
     const parts = t.split("-");
@@ -1318,12 +1318,9 @@ function readingPlan(model, reading, ligature = false) {   // ligature: 発音�
       parts.forEach((p, j) => items.push({ text: ligate(readText(p), ligature), s: w.groups[j].s, e: w.groups[j].e, color: w.groups[j].color, hy: true }));
       return;
     }
-    if (parts.length > 1 && w.groups.length) {
-      warns.push(`「${t}」はハイフンで${parts.length}つに分かれますが、(|)は${w.groups.length}つです(単語全体の中央に置きます)`);
-    }
     items.push({ text: ligate(readText(t), ligature), s: w.s, e: w.e, color: w.groups[0] ? w.groups[0].color : 0 });
   });
-  return { ok: true, items, warns };
+  return { ok: true, items };
 }
 
 // 発音表記の「=」は、区切り文字にはせず、表示するときに空白にする
